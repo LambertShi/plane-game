@@ -3,6 +3,7 @@ import { Server } from 'socket.io'
 import express from 'express'
 import { fileURLToPath } from 'url'
 import { dirname, join } from 'path'
+import { existsSync } from 'fs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -15,12 +16,27 @@ const io = new Server(server, {
 
 // 生产环境：提供构建后的前端静态文件
 const distPath = join(__dirname, '..', 'dist')
-app.use(express.static(distPath))
-// SPA fallback: 所有非 socket.io / 非静态文件的请求返回 index.html
-app.use((req, res, next) => {
-  if (req.url.startsWith('/socket.io')) return next()
-  res.sendFile(join(distPath, 'index.html'))
-})
+const indexPath = join(distPath, 'index.html')
+
+if (existsSync(distPath)) {
+  process.stdout.write('[OK] Serving static files from ' + distPath + '\n')
+  app.use(express.static(distPath))
+  // SPA fallback
+  app.use((req, res, next) => {
+    if (req.url.startsWith('/socket.io')) return next()
+    if (existsSync(indexPath)) {
+      res.sendFile(indexPath)
+    } else {
+      res.status(404).send('index.html not found in dist/')
+    }
+  })
+} else {
+  process.stdout.write('[WARN] dist/ not found at ' + distPath + '\n')
+  app.use((req, res, next) => {
+    if (req.url.startsWith('/socket.io')) return next()
+    res.status(503).send('Frontend not built yet. Run: npm run build')
+  })
+}
 
 // ========== 飞机形状 ==========
 const SHAPE_UP = [
