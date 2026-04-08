@@ -1,0 +1,10 @@
+# render.yaml — Render.com 部署配置
+services:
+  - type: web
+    runtime: node
+    name: plane-game
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
